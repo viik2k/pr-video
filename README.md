@@ -13,7 +13,7 @@ You need [FFmpeg](https://ffmpeg.org/download.html) and Python 3.11 or newer. Th
 In Claude Code:
 
 ```
-/plugin marketplace add viik2k/pr-video
+/plugin marketplace add viik2k/screener
 /plugin install screener@screener
 ```
 
