@@ -69,8 +69,8 @@ For the whole video: `title`, `subtitle`, `setup`, `cwd`, `shell`, `redact`, `al
   hide a failure. If a scene fails, fix the change or tell the user.
 - **End on a check:** a `run` scene with `expect`, such as the tests or a request to the running service.
 - **Don't wave the privacy guard through.** `render` refuses to show tokens, passwords, private IPs, internal hostnames,
-  email addresses and home folders. Redact them. Use `allow` only for things that are safe for everyone who can see
-  the PR. Tokens and passwords can't be allowed.
+  email addresses and other people's home folders. Yours is shortened to `~`. Redact what it finds. Use `allow` only for
+  things that are safe for everyone who can see the PR. Tokens and passwords can't be allowed.
 - **On a public repo the video is public,** and stays in the branch history even after the PR changes.
 - If there is nothing to show, say so in the PR instead of making an empty video.
 
