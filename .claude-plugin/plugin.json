@@ -1,0 +1,8 @@
+{
+  "name": "pr-video",
+  "version": "0.1.0",
+  "description": "Demo videos for pull requests, made from real commands and recordings",
+  "author": { "name": "Arche Labs" },
+  "license": "MIT",
+  "repository": "https://github.com/viik2k/pr-video"
+}

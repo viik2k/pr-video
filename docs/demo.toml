@@ -1,0 +1,26 @@
+# The video in the README. It shows pr-video making a video.
+title = "pr-video"
+subtitle = "demo videos of your PR, from real commands"
+cwd = ".."
+allow = ['192\.168\.1\.20']   # a made-up address, printed by greet.py
+
+[[scene]]
+caption = "This program prints a token, so pr-video refuses to film it"
+run = "python skills/pr-video/scripts/prvideo.py render docs/leaky.toml"
+exit = 1
+expect = "must be redacted"
+
+[[scene]]
+caption = "With a redact rule in the storyboard, it renders"
+run = "python skills/pr-video/scripts/prvideo.py render docs/fixed.toml"
+expect = "demo.gif"
+
+[[scene]]
+caption = "The video it just made"
+clip = ".pr-video/demo.mp4"
+start = 2.5
+
+[[scene]]
+caption = "The test suite passes"
+run = "python -m unittest discover tests"
+expect = "^OK"

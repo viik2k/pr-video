@@ -1,0 +1,8 @@
+redact = ['192\.168\.\d+\.\d+', 'token=\w+']
+title = "Greet people by name"
+subtitle = "acme/greeter #7"
+
+[[scene]]
+caption = "It says hello, then prints something it shouldn't"
+run = "python greet.py twin --leak"
+expect = "hello, twin"
