@@ -1,11 +1,11 @@
 ---
-name: pr-video
+name: screener
 description: Make a short demo video of a pull request's change actually working, and put it at the top of the PR. Use when opening or updating a PR that needs a demo, video, GIF or screen recording, or when the user asks to show, record or demo a change. Runs real commands and stitches in UI recordings and screenshots. Needs FFmpeg and Python 3.11+.
 ---
 
-# pr-video
+# Screener
 
-You write a storyboard. `scripts/prvideo.py` runs it for real and writes `demo.mp4`, `demo.gif` and `sheet.png`.
+You write a storyboard. `scripts/screener.py` runs it for real and writes `demo.mp4`, `demo.gif` and `sheet.png`.
 
 ## Steps
 
@@ -13,11 +13,11 @@ You write a storyboard. `scripts/prvideo.py` runs it for real and writes `demo.m
    behaviour, then a check that passes. Two to five scenes, under 90 seconds.
 2. **Write the storyboard** (below) outside the repo, or somewhere that won't be committed. For the old behaviour, use
    a second checkout: `git worktree add ../base main`, then `cwd = "../base"` on that scene.
-3. **Render:** `python3 <skill-dir>/scripts/prvideo.py render demo.toml` (on Windows, `python`)
+3. **Render:** `python3 <skill-dir>/scripts/screener.py render demo.toml` (on Windows, `python`)
 4. **Look at `sheet.png`.** It shows the middle and end of every scene. Check that the text is readable, each caption
    matches its picture, and nothing private is showing. Clips and images are only checked by you.
 5. **Post it**, once the user has asked for the PR to be opened or updated:
-   `python3 <skill-dir>/scripts/prvideo.py post .pr-video --pr 42` (`--dry-run` shows the result first).
+   `python3 <skill-dir>/scripts/screener.py post .screener --pr 42` (`--dry-run` shows the result first).
 6. **When the PR changes, render and post again.** The old video in the PR body is replaced.
 
 ## Storyboard

@@ -12,8 +12,8 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 from unittest import mock
 
-sys.path.insert(0, str(Path(__file__).parents[1] / "skills/pr-video/scripts"))
-import prvideo as pv  # noqa: E402
+sys.path.insert(0, str(Path(__file__).parents[1] / "skills/screener/scripts"))
+import screener as sc  # noqa: E402
 
 PY = f'"{sys.executable}"'
 HEAD = 'title = "Test"\n'
@@ -24,7 +24,7 @@ class Temp(unittest.TestCase):
         t = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
         self.addCleanup(t.cleanup)
         self.dir = Path(t.name).resolve()
-        p = mock.patch.object(pv, "DENY_FILE", self.dir / "deny")
+        p = mock.patch.object(sc, "DENY_FILES", [self.dir / "deny", self.dir / "old-deny"])
         p.start()
         self.addCleanup(p.stop)
 
@@ -35,14 +35,14 @@ class Temp(unittest.TestCase):
     def render(self, toml):
         (self.dir / "d.toml").write_text(HEAD + toml, "utf-8")
         with mock.patch("builtins.print"):
-            pv.render(Namespace(storyboard=str(self.dir / "d.toml"), out=None))
-        return self.dir / ".pr-video"
+            sc.render(Namespace(storyboard=str(self.dir / "d.toml"), out=None))
+        return self.dir / ".screener"
 
     def refuses(self, toml, message):
-        with self.assertRaises(pv.Fail) as e:
+        with self.assertRaises(sc.Fail) as e:
             self.render(toml)
         self.assertIn(message, str(e.exception))
-        self.assertFalse((self.dir / ".pr-video/demo.mp4").exists())
+        self.assertFalse((self.dir / ".screener/demo.mp4").exists())
         return str(e.exception)
 
 
@@ -51,21 +51,21 @@ class Terminal(Temp):
         return "".join(c for c, _ in cells)
 
     def test_colours_and_escapes(self):
-        cells, style = pv.parse("\x1b[1;31mred\x1b[0m \x1b[42;30mPASS\x1b[0m\x1b[K \x1b]0;title\x07\x1b[38;5;196mx", pv.PLAIN)
+        cells, style = sc.parse("\x1b[1;31mred\x1b[0m \x1b[42;30mPASS\x1b[0m\x1b[K \x1b]0;title\x07\x1b[38;5;196mx", sc.PLAIN)
         self.assertEqual(self.plain(cells), "red PASS x")
-        self.assertEqual(cells[0][1], (pv.BASE16[1], True))
-        self.assertEqual(cells[4][1][0], pv.BASE16[0])
+        self.assertEqual(cells[0][1], (sc.BASE16[1], True))
+        self.assertEqual(cells[4][1][0], sc.BASE16[0])
         self.assertEqual(style[0], "ff0000")
 
     def test_ass_escaping(self):
-        self.assertEqual(pv.esc(r"a\N{b}"), "a\\\u2060N\\{b\\}")
+        self.assertEqual(sc.esc(r"a\N{b}"), "a\\\u2060N\\{b\\}")
 
     def test_wrap(self):
-        self.assertEqual([len(r) for r in pv.wrap([("x", pv.PLAIN)] * (pv.COLS + 5))], [pv.COLS, 5])
+        self.assertEqual([len(r) for r in sc.wrap([("x", sc.PLAIN)] * (sc.COLS + 5))], [sc.COLS, 5])
 
     def test_capture_progress_and_crlf(self):
         self.script("import sys;sys.stdout.buffer.write(b'1%\\r2%\\r\\nend\\r\\nlast')")
-        lines, code, _ = pv.capture(f"{PY} s.py", self.dir, None, 30)
+        lines, code, _ = sc.capture(f"{PY} s.py", self.dir, None, 30)
         self.assertEqual([(t, o) for _, t, o in lines], [("1%", False), ("2%", True), ("end", False), ("last", False)])
         self.assertEqual(code, 0)
 
@@ -73,17 +73,17 @@ class Terminal(Temp):
         nap = "[sys.executable,'-c','import time;time.sleep(15)']"
         start = time.monotonic()
         self.script(f"import subprocess,sys;subprocess.run({nap})")
-        with self.assertRaisesRegex(pv.Fail, "timed out"):
-            pv.capture(f"{PY} s.py", self.dir, None, 2)
+        with self.assertRaisesRegex(sc.Fail, "timed out"):
+            sc.capture(f"{PY} s.py", self.dir, None, 2)
         self.script(f"import subprocess,sys;print('up',flush=True);subprocess.Popen({nap})")
-        lines, code, _ = pv.capture(f"{PY} s.py", self.dir, None, 30)
+        lines, code, _ = sc.capture(f"{PY} s.py", self.dir, None, 30)
         self.assertEqual(([x[1] for x in lines], code), (["up"], 0))
         self.assertLess(time.monotonic() - start, 12)
 
     def test_chatty_command_still_times_out(self):
         self.script("import time\nwhile 1: print('y', flush=True); time.sleep(.05)")
-        with self.assertRaisesRegex(pv.Fail, "timed out"):
-            pv.capture(f"{PY} s.py", self.dir, None, 1)
+        with self.assertRaisesRegex(sc.Fail, "timed out"):
+            sc.capture(f"{PY} s.py", self.dir, None, 1)
 
 
 class Guarding(Temp):
@@ -95,32 +95,35 @@ class Guarding(Temp):
         self.assertNotIn("hunter2", said)
 
     def test_secret_split_by_colour(self):
-        g = pv.Guard({})
-        g.clean(pv.parse("ghp_\x1b[31m" + "a1B2" * 9, pv.PLAIN)[0], "x")
+        g = sc.Guard({})
+        g.clean(sc.parse("ghp_\x1b[31m" + "a1B2" * 9, sc.PLAIN)[0], "x")
         self.assertIn("access token", g.found[0])
 
     def test_allow_does_not_cover_secrets(self):
-        g = pv.Guard({"allow": [".*"]})
+        g = sc.Guard({"allow": [".*"]})
         g.text("10.0.0.1", "x")
         self.assertFalse(g.found)
         g.text("token: abcdefgh", "x")
         self.assertTrue(g.found)
 
     def test_redact_home_and_deny_file(self):
-        pv.DENY_FILE.write_text("# mine\nbig-secret-box\n")
-        g = pv.Guard({"redact": [r"10\.0\.0\.\d+"]})
+        sc.DENY_FILES[0].write_text("# mine\nbig-secret-box\n")
+        sc.DENY_FILES[1].write_text("older-box\n")
+        g = sc.Guard({"redact": [r"10\.0\.0\.\d+"]})
         name = Path.home().name
         self.assertEqual(g.text(f"C:\\Users\\{name}\\x /home/{name}/y 10.0.0.7", "x"), "~\\x ~/y ████████")
         self.assertFalse(g.found)
         g.text("ssh big-secret-box", "x")
         self.assertIn("deny entry 2", g.found[0])
+        g.text("ssh older-box", "x")
+        self.assertIn("old-deny entry 1", g.found[1])
 
     def test_captions_and_commands_are_checked(self):
         self.refuses('[[scene]]\ncaption = "see 10.1.2.3"\n' + self.script("print(1)"), "scene 1, caption")
         self.refuses("[[scene]]\nrun = 'echo 10.1.2.3'\n", "scene 1, command")
 
     def test_ordinary_text_passes(self):
-        g = pv.Guard({})
+        g = sc.Guard({})
         g.text("127.0.0.1:8000 v10.2.3 threading.local() settings.local.json 12 passed tokens: 5", "x")
         self.assertEqual(g.found, [])
 
@@ -138,7 +141,7 @@ class Storyboard(Temp):
         for name, src, extra in (("a.png", "color=red:s=300x900", ["-frames:v", "1"]),
                                  ("b.png", "testsrc2=s=901x301", ["-frames:v", "1"]),
                                  ("c.mp4", "testsrc2=s=800x600:d=6", [])):
-            pv.ffmpeg("-f", "lavfi", "-i", src, *extra, self.dir / name)
+            sc.ffmpeg("-f", "lavfi", "-i", src, *extra, self.dir / name)
         out = self.render("""[[scene]]
 clip = "c.mp4"
 start = 1
@@ -156,7 +159,7 @@ exit = 1
 expect = "^FAIL"
 hold = 1
 """ + self.script("print('FAIL'); raise SystemExit(1)"))
-        self.assertAlmostEqual(pv.seconds(out / "demo.mp4"), 2.5 + 2 + 1 + 1 + 3.2, delta=1.2)
+        self.assertAlmostEqual(sc.seconds(out / "demo.mp4"), 2.5 + 2 + 1 + 1 + 3.2, delta=1.2)
         self.assertGreater((out / "demo.gif").stat().st_size, 1000)
         self.assertEqual((out / ".gitignore").read_text(), "*\n")
 
@@ -185,13 +188,18 @@ class Posting(Temp):
                           "https://user@git.example.com/a/b.c.git": ("https", "git.example.com", "a", "b.c"),
                           "ssh://git@git.example.com:2222/a/b.git": ("https", "git.example.com", "a", "b"),
                           "http://localhost:3000/a/b": ("http", "localhost:3000", "a", "b")}.items():
-            self.assertEqual(pv.parse_remote(url), want)
+            self.assertEqual(sc.parse_remote(url), want)
 
     def test_body_is_replaced_not_stacked(self):
-        once = pv.with_video("Fixes the thing.", "g1", "m1")
-        twice = pv.with_video(once, "g2", "m2")
-        self.assertEqual(twice.count(pv.START), 1)
+        once = sc.with_video("Fixes the thing.", "g1", "m1")
+        twice = sc.with_video(once, "g2", "m2")
+        self.assertEqual(twice.count(sc.START), 1)
         self.assertTrue("g2" in twice and "g1" not in twice and twice.endswith("Fixes the thing.\n"))
+
+    def test_video_posted_under_the_old_name_is_replaced(self):
+        old = "<!-- pr-video:start -->\ng1\n<!-- pr-video:end -->\n\nFixes the thing.\n"
+        new = sc.with_video(old, "g2", "m2")
+        self.assertEqual(new, sc.with_video("Fixes the thing.", "g2", "m2"))
 
     def test_github_media_branch(self):
         self.git("init", "-q", "--bare", "hub.git", cwd=self.dir)
@@ -206,7 +214,7 @@ class Posting(Temp):
         self.git("remote", "add", "origin", str(self.dir / "hub.git"))
         (work / "f").write_text("dirty")
         before = self.git("status", "--porcelain"), self.git("rev-parse", "HEAD")
-        real, edits = pv.sh, []
+        real, edits = sc.sh, []
 
         def fake(a, **kw):
             if a[0] == "gh":
@@ -216,13 +224,13 @@ class Posting(Temp):
                 return Namespace(stdout="git@github.com:o/r.git\n")
             return real(a, **kw)
 
-        with mock.patch.object(pv, "sh", fake), mock.patch("builtins.print"):
-            pv.post(self.args(dry_run=True))
+        with mock.patch.object(sc, "sh", fake), mock.patch("builtins.print"):
+            sc.post(self.args(dry_run=True))
             self.assertEqual(self.git("ls-remote", "origin"), "")
             self.assertEqual([e[0] for e in edits], ["view"])
-            pv.post(self.args())
+            sc.post(self.args())
             (self.out / "demo.gif").write_bytes(b"GIF2")
-            pv.post(self.args())
+            sc.post(self.args())
         self.git("fetch", "-q", "origin", "pr-media")
         names = self.git("ls-tree", "--name-only", "FETCH_HEAD").splitlines()
         self.assertEqual(len(names), 3)                       # two gifs, one unchanged mp4
@@ -259,9 +267,9 @@ class Posting(Temp):
         self.git("init", "-q")
         self.git("remote", "add", "origin", f"http://127.0.0.1:{srv.server_port}/o/r.git")
         with mock.patch.dict(os.environ, {"FORGEJO_TOKEN": "t0"}), mock.patch("builtins.print"):
-            pv.post(self.args(dry_run=True))
+            sc.post(self.args(dry_run=True))
             self.assertEqual([s[0] for s in seen], ["GET"])
-            pv.post(self.args())
+            sc.post(self.args())
         self.assertEqual([s[0] for s in seen[1:]], ["GET", "POST", "POST", "PATCH"])
         self.assertEqual(seen[2][1:3], ("/api/v1/repos/o/r/issues/7/assets", "token t0"))
         self.assertIn(b"GIF\r\n\x00", seen[2][3])

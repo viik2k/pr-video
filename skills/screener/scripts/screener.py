@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Turn a storyboard into a PR demo video. Needs Python 3.11+ and FFmpeg with libass; nothing else.
 
-  prvideo.py render demo.toml [-o DIR]     run the scenes, write demo.mp4, demo.gif and sheet.png
-  prvideo.py post DIR --pr N [--dry-run]   host the files and put them at the top of the PR body
+  screener.py render demo.toml [-o DIR]     run the scenes, write demo.mp4, demo.gif and sheet.png
+  screener.py post DIR --pr N [--dry-run]   host the files and put them at the top of the PR body
 """
 import argparse
 import contextlib
@@ -29,7 +29,8 @@ SIZE, COLS, ROWS = 26, 88, 23                 # terminal font size (= line heigh
 BG, FG, DIM, ACCENT = "0d1117", "e6edf3", "7d8590", "3fb950"
 MB = 1024 * 1024
 FONT = {"win32": "Consolas", "darwin": "Menlo"}.get(sys.platform, "DejaVu Sans Mono")
-DENY_FILE = Path.home() / ".pr-video-deny"
+# Screener used to be called pr-video. The old deny file still counts, so nobody's banned words stop working.
+DENY_FILES = [Path.home() / ".screener-deny", Path.home() / ".pr-video-deny"]
 
 # Never allowed on screen: redact them.
 SECRETS = {
@@ -207,10 +208,11 @@ class Guard:
         self.redact = board.get("redact", [])
         self.allow = board.get("allow", [])
         self.deny = dict(PRIVATE)
-        if DENY_FILE.exists():
-            words = [x.strip() for x in DENY_FILE.read_text("utf-8").splitlines()]
-            self.deny |= {f"{DENY_FILE.name} entry {i}": w for i, w in enumerate(words, 1)
-                          if w and not w.startswith("#")}
+        for file in DENY_FILES:
+            if file.exists():
+                words = [x.strip() for x in file.read_text("utf-8").splitlines()]
+                self.deny |= {f"{file.name} entry {i}": w for i, w in enumerate(words, 1)
+                              if w and not w.startswith("#")}
         self.found = []
 
     def clean(self, cells, where):
@@ -451,7 +453,7 @@ def render(args):
             raise Fail(f"{tool} is not on PATH")
     story = Path(args.storyboard).resolve()
     board, base, guard = load(story), story.parent, None
-    out = Path(args.out).resolve() if args.out else base / ".pr-video"
+    out = Path(args.out).resolve() if args.out else base / ".screener"
     out.mkdir(parents=True, exist_ok=True)
     (out / ".gitignore").write_text("*\n")
     names = ("demo.mp4", "demo.gif", "sheet.png")
@@ -475,7 +477,7 @@ def render(args):
         jobs.append((inputs, chain, events + caption_events(caption, note)))
     guard.verdict()
 
-    with tempfile.TemporaryDirectory(prefix="pr-video-") as tmp:
+    with tempfile.TemporaryDirectory(prefix="screener-") as tmp:
         tmp, stills = Path(tmp), 0
         for i, (inputs, chain, events) in enumerate(jobs):
             write_ass(tmp / f"{i}.ass", font, events)
@@ -526,13 +528,15 @@ def render(args):
 
 # ---------- posting ----------
 
-START, END = "<!-- pr-video:start -->", "<!-- pr-video:end -->"
+START, END = "<!-- screener:start -->", "<!-- screener:end -->"
+# Also matches videos posted under the old name, so posting again replaces them.
+POSTED = re.compile(r"<!-- (screener|pr-video):start -->.*?<!-- \1:end -->", re.S)
 
 
 def with_video(body, gif, mp4):
     block = f"{START}\n[![Demo video]({gif})]({mp4})\n\n[Watch the video]({mp4})\n{END}"
-    if START in body and END in body:
-        return body[:body.index(START)] + block + body[body.index(END) + len(END):]
+    if POSTED.search(body):
+        return POSTED.sub(lambda _: block, body, count=1)
     return f"{block}\n\n{body}".rstrip() + "\n"
 
 
@@ -631,7 +635,7 @@ def main():
     sub = ap.add_subparsers(required=True)
     r = sub.add_parser("render", help="run the scenes and write the video")
     r.add_argument("storyboard")
-    r.add_argument("-o", "--out", help="output folder (default: .pr-video next to the storyboard)")
+    r.add_argument("-o", "--out", help="output folder (default: .screener next to the storyboard)")
     r.set_defaults(go=render)
     p = sub.add_parser("post", help="host the video and put it at the top of the PR body")
     p.add_argument("dir", help="the folder render wrote to")
