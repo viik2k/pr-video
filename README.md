@@ -1,11 +1,11 @@
-# pr-video
+# Screener
 
 **A Claude Code skill that puts a demo video at the top of your pull request.** Claude writes a short storyboard, and
-pr-video runs the real commands, adds your UI recordings, and posts the result to the PR.
+Screener runs the real commands, adds your UI recordings, and posts the result to the PR.
 
-![pr-video refusing to film a token, then rendering the redacted version](docs/demo.gif)
+![Screener refusing to film a token, then rendering the redacted version](docs/demo.gif)
 
-That GIF was made by pr-video, from [docs/demo.toml](docs/demo.toml).
+That GIF was made by Screener, from [docs/demo.toml](docs/demo.toml).
 
 ## Install
 
@@ -14,7 +14,7 @@ In Claude Code:
 
 ```
 /plugin marketplace add viik2k/pr-video
-/plugin install pr-video@pr-video
+/plugin install screener@screener
 ```
 
 Then ask for it: *"open a PR for this with a demo video"*.
@@ -34,17 +34,22 @@ Then ask for it: *"open a PR for this with a demo video"*.
 ## Without Claude
 
 ```
-python skills/pr-video/scripts/prvideo.py render demo.toml
-python skills/pr-video/scripts/prvideo.py post .pr-video --pr 42 --dry-run
+python skills/screener/scripts/screener.py render demo.toml
+python skills/screener/scripts/screener.py post .screener --pr 42 --dry-run
 ```
 
-[SKILL.md](skills/pr-video/SKILL.md) covers the storyboard format. GitHub posting uses the
+[SKILL.md](skills/screener/SKILL.md) covers the storyboard format. GitHub posting uses the
 [`gh`](https://cli.github.com) CLI. Forgejo and Gitea need a token in `FORGEJO_TOKEN`.
 
 ## Your own banned words
 
-Put regexes in `~/.pr-video-deny`, one per line, to block things only you would know are private, such as server or
+Put regexes in `~/.screener-deny`, one per line, to block things only you would know are private, such as server or
 customer names. Lines starting with `#` are ignored.
+
+## Coming from pr-video
+
+Screener used to be called pr-video. Run `/plugin marketplace remove pr-video`, which also uninstalls the old plugin,
+then install as above. Your `~/.pr-video-deny` still works, and posting again replaces a video that pr-video posted.
 
 ## Limits
 

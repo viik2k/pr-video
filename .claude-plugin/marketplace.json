@@ -1,5 +1,5 @@
 {
-  "name": "pr-video",
+  "name": "screener",
   "owner": { "name": "Arche Labs" },
-  "plugins": [{ "name": "pr-video", "source": "./", "description": "Demo videos for pull requests, made from real commands and recordings" }]
+  "plugins": [{ "name": "screener", "source": "./", "description": "Demo videos for pull requests, made from real commands and recordings" }]
 }
