@@ -26,8 +26,8 @@ Then ask for it: *"open a PR for this with a demo video"*.
   doesn't match what you expected, there's no video.
 - **Adds recordings and screenshots.** Trim and speed up a clip, or put before and after pictures side by side.
 - **Watches for private details.** It won't render a terminal scene, title or caption that shows a token, password,
-  private IP, internal hostname, email address or home folder until you redact it. Clips and images aren't scanned, so
-  check those yourself in the `sheet.png` it writes.
+  private IP, internal hostname, email address or someone else's home folder until you redact it. Your own home folder
+  is shortened to `~`. Clips and images aren't scanned, so check those yourself in the `sheet.png` it writes.
 - **Posts to the PR.** On GitHub, the files go on an unmerged `pr-media` branch, so they stay out of your main history.
   On Forgejo and Gitea, they're attached to the PR. Posting again replaces the old video.
 
